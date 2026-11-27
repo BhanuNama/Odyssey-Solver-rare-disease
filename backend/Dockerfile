@@ -6,7 +6,6 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
-COPY loader ./loader
 COPY evals ./evals
 COPY scripts ./scripts
 COPY data ./data

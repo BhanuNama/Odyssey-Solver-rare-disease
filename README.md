@@ -1,27 +1,44 @@
-# Odyssey-Dx — Bayesian GraphRAG & Multi-Agent Rare Disease Decision Support
+# Odyssey-Dx V2 — Bayesian GraphRAG & Multi-Agent Rare Disease Studio
 
-> **Hierarchy-Aware HPO `MICA` Matching · Orphanet Frequency Bayesian Inference · Active Information-Gain Clarifier · Verified Multi-Specialist Debate**
+> **Hierarchy-Aware HPO `MICA` Matching · Orphanet Frequency Bayesian Inference · Active Shannon IG Clarifier · Citation-Verified 6-Specialist LangGraph Board**
 
-Odyssey-Dx is an investigational clinical decision support platform for rare genetic disorders. Instead of prompting a black-box LLM directly over unstructured text, Odyssey-Dx anchors clinical notes and `.phenopacket.json` records onto a **Neo4j Knowledge Graph & Ontology Store** enriched with **Human Phenotype Ontology (`hp.obo`) ancestry** and **Orphanet phenotype frequency & age-of-onset priors**, computes calibrated **Bayesian Likelihood-Ratio posteriors**, guides clinicians with **Shannon Entropy clarifying questions**, and orchestrates an **evidence-verified 6-specialist LangGraph board**.
+Odyssey-Dx V2 is an investigational rare-disease clinical decision support platform. Rather than prompting an unconstrained LLM on raw text, it grounds patient findings and GA4GH `.phenopacket.json` records onto a **Neo4j Knowledge Graph & Cached Ontology Store** (`12,883` rare diseases, `19,894` HPO terms), ranks hypotheses using **Resnik `MICA` + Orphanet frequency Bayesian Likelihood Ratios**, surfaces `< 30 ms` **Shannon Information-Gain** clarifying exams, and runs a **6-specialist LangGraph board** audited deterministically before Chief Medical Officer synthesis.
 
-> **Advisory Disclaimer:** Odyssey-Dx is a research and educational decision-support prototype, not a cleared clinical diagnostic device.
-
----
-
-## Key Capabilities
-
-- **Semantic Hierarchy (`IS_A*` MICA):** Resolves child-to-parent ontology mismatches (e.g., specific seizure subtypes mapping cleanly to parent seizure nodes) via Resnik Most Informative Common Ancestor similarity (`backend/app/graph/mica_bayes.py`).
-- **Frequency-Weighted Bayesian Posteriors:** Uses real Orphanet prevalence tiers (`en_product4.xml` — *Obligate 0.99, Very Frequent 0.89, Frequent 0.55, Occasional 0.17, Excluded 0.01*) for mathematically grounded present (`LR+`) and absent (`LR-`) likelihood updates.
-- **Zero-LLM "Next Best Question" Clarifier:** Ranks candidate confirmatory exams/symptoms by Shannon Information Gain (`backend/app/graph/info_gain.py`), updating differential probabilities and the 3-Tier Knowledge Graph live on Yes/No toggles via `POST /v1/clarify`.
-- **Onset-Aware Clinical Timeline + Testing Roadmap:** Filters congenital, infantile, childhood, adolescent, and adult-onset mismatches using `en_product9_ages.xml` and structures confirmatory workup into *Tier 1 Screening Lab → Tier 2 Targeted Gene Panel → Tier 3 Trio Exome*.
-- **Citation-Locked Specialist Board:** Runs 6 parallel LangGraph specialists (`Send` fan-out) + Red-Team Critic with divergence-triggered rebuttal (max 1 turn) and deterministic `HP:` / `ORPHA:` / `OMIM:` / `PMID:` verification via NCBI E-Utilities (`backend/app/agents/citation_verifier.py`).
-- **GA4GH Phenopacket Native + 1-Click Vignettes:** Zero-login anonymized demo cases (`GET /v1/vignettes`) + full `.phenopacket.json` import/export (`POST /v1/phenopacket/parse`, `POST /v1/phenopacket/export`).
+> **Advisory Notice:** Odyssey-Dx V2 is a research and educational decision-support prototype, not a cleared clinical diagnostic device.
 
 ---
 
-## Reproducible Benchmark (`100` Published GA4GH Phenopackets)
+## System Flow at a Glance
 
-Run the automated ablation script comparing baselines across `100` public GA4GH Phenopacket cases (`backend/evals/dataset_100/`):
+```mermaid
+flowchart LR
+    A["Clinical Note or Phenopacket v2"] --> B["Phenotype & Onset Extractor"]
+    B --> C["Ontology Store / Neo4j"]
+    C --> D["Alg 1 & 2: Resnik MICA + Bayesian LR"]
+    D --> E["Alg 3: Shannon IG Top-3 Clarifier"]
+    D --> F["6 Parallel Specialists (LangGraph Send)"]
+    F --> G["Alg 4: Red-Team + NCBI Citation Verifier"]
+    G -->|"Divergence or Obligate Contradiction (max 1 turn)"| F
+    G -->|"Verified Consensus"| H["CMO Composite Ranker & 3-Tier Lab Roadmap"]
+    H --> I["3-Zone Clinical Studio UI (SSE Stream)"]
+    E -->|"Yes / No / Skip (< 30 ms)"| I
+```
+
+---
+
+## Core Capabilities
+
+- **Hierarchy-Aware HPO `MICA` Matching (`backend/app/graph/mica_bayes.py`):** Resolves parent-child granularity mismatches over transitive `IS_A*` closures using Resnik Information Content similarity.
+- **Frequency-Weighted Bayesian Posteriors (`backend/app/graph/mica_bayes.py`):** Applies real Orphanet prevalence tiers (*Obligate `0.99`, Very Frequent `0.89`, Frequent `0.55`, Occasional `0.17`, Very Rare `0.04`, Excluded `0.01`*) and age-of-onset likelihood priors (`+0.65` match / `-1.85` mismatch) to produce calibrated `0%–100%` posteriors.
+- **Zero-LLM Active Clarifier (`backend/app/graph/info_gain.py`):** Ranks unasked candidate phenotypes by vectorized NumPy Shannon Information Gain across the Top-10 candidates via `POST /v1/clarify`.
+- **Citation-Locked Multi-Agent Board (`backend/app/agents/workflow.py`, `citation_verifier.py`, `guardrails.py`):** Runs 6 parallel specialists (`neurology`, `genetics`, `metabolic`, `musculoskeletal`, `cardiology`, `sensory`) with a divergence/contradiction rebuttal gate (`<= 1` round), deterministic `HP:` / `ORPHA:` / `OMIM:` / NCBI `PMID:` verification, and 3-tier confirmatory lab planning.
+- **3-Zone Clinical Cockpit (`frontend/src/`):** Focused idle intake (`4` clinical vignettes + `.phenopacket.json` import) transitioning on submit into a 3-zone diagnostic cockpit (Evidence/Onset Left Rail · Rank `#1` Spotlight & Dossiers Center · Sticky Shannon IG Clarifier & Cost-vs-Yield Lab Roadmap Right Rail), alongside Specialist Debate, Interactive 3-Tier Knowledge Graph, and Benchmark Telemetry views.
+
+---
+
+## Measured Benchmark (`100` Published GA4GH Phenopackets)
+
+Reproducible ablation harness comparing engines across `100` published cases (`backend/evals/dataset_100/`, matching **Exact Disease ID OR Causative Gene**):
 
 ```bash
 cd backend
@@ -34,50 +51,62 @@ python -m evals.run_phenopackets_eval --cases evals/dataset_100
 | V1 Flat HPO Overlap (`IS_A*` IC Sum) | 16.0% | 24.0% | 31.0% | 0.213 | 176.54 ms | — |
 | **Odyssey-Dx V2 (`MICA` + Bayesian `LR` + Onset + Verifier)** | **57.0%** | **71.0%** | **74.0%** | **0.642** | **113.01 ms** | **100.0% (`0` fabricated IDs)** |
 
-*(Measured via `evals/results.json` matching Exact Disease ID OR Causative Gene against `12,883` indexed diseases and `19,894` HPO terms.)*
+---
+
+## API Endpoints (`backend/app/main.py`)
+
+| Method & Path | Purpose |
+| :--- | :--- |
+| `POST /v1/diagnose` | Synchronous end-to-end LangGraph diagnostic run |
+| `POST /v1/diagnose/stream` | Real-time SSE stream (`extract`, `retrieve`, `specialist`, `reviewer`, `cmo`, `plan_next`, `complete`) |
+| `POST /v1/clarify` | Zero-LLM `< 30 ms` Bayesian posterior & Top-3 Shannon IG question update |
+| `GET /v1/vignettes` | `4` zero-login anonymized clinical evaluation vignettes |
+| `POST /v1/phenopacket/parse` | Import GA4GH Phenopacket v2 JSON and canonicalize HPO IDs |
+| `POST /v1/phenopacket/export` | Export patient findings and Top-5 ranking to GA4GH Phenopacket v2 JSON |
+| `GET /v1/benchmarks` | Serve measured 100-case ablation metrics (`backend/evals/results.json`) |
+| `GET /v1/cases/{thread_id}` | Inspect saved in-memory LangGraph thread state |
+| `GET /v1/health` | API, KnowledgeStore counts, Neo4j connectivity, and LLM pool status |
 
 ---
 
-## Local Setup
+## Quickstart
 
-### 1. Environment Variables
+### 1. Configure Environment
 Copy `backend/.env.example` to `backend/.env`:
 ```env
 NEO4J_URI=bolt://localhost:7687
 NEO4J_USER=neo4j
 NEO4J_PASSWORD=your_password
-LLM_MODEL=groq:llama-3.3-70b-versatile
+LLM_MODEL=groq:openai/gpt-oss-120b
 GROQ_API_KEY=your_groq_key
+NVIDIA_API_KEY=nvapi-your_nvidia_nim_key_here
 NCBI_EMAIL=your_email@example.com
 ```
-*(Note: Odyssey-Dx V2 also runs in deterministic local KnowledgeStore mode if Neo4j or LLM keys are omitted.)*
+*(Odyssey-Dx V2 automatically falls back to deterministic local `OntologyKnowledgeStore` + rule-based inference if Neo4j or LLM keys are omitted.)*
 
-### 2. Fetch Datasets & Ingest Ontologies
+### 2. Datasets, Neo4j Ingestion & Backend Tests
 ```bash
 cd backend
-python scripts/fetch_datasets.py
-# Optional when Neo4j is configured:
-python -m app.graph.ingest_ontology
+python scripts/fetch_datasets.py          # Download HPO + Orphanet + gene files into backend/data/
+python -m app.graph.ingest_ontology       # Optional: populate Neo4j nodes, IS_A edges & indexes
+pytest -v tests/test_algorithms.py        # Run unit & API verification suite (6/6 tests)
+uvicorn app.main:app --reload --port 8000 # Start FastAPI SSE backend
 ```
 
-### 3. Run Tests, Backend & Frontend
+### 3. Frontend Studio
 ```bash
-# Run unit & API tests
-cd backend
-pytest -v tests/test_algorithms.py
-
-# Terminal 1 — FastAPI SSE Engine
-uvicorn app.main:app --reload --port 8000
-
-# Terminal 2 — React Workbench
-cd frontend && npm install && npm run dev
+cd frontend
+npm install
+npm run dev       # Vite HMR workbench on http://localhost:5173
+npm run lint      # Oxlint verification
+npm run build     # Production Vite bundle
 ```
 
 ---
 
-## Tech Stack
+## Repository Map & Further Reading
 
-- **Knowledge Graph:** Neo4j (`Lucene Fulltext`, `IS_A*` Hierarchy, Orphanet Frequency & Onset Edges) + Cached Python Ontology Store
-- **Scoring & Algorithms:** Python · NumPy (`Resnik MICA`, `Bayesian LR`, `Shannon Information Gain`)
-- **Multi-Agent Orchestration:** LangGraph (`Send` Parallel Specialists + Divergence Gate) · FastAPI SSE · NCBI E-Utilities Verifier
-- **Frontend Workbench:** React · Vite · Interactive Clarifier, Onset Timeline, 3-Tier Graph & Benchmarks UI
+- **[System Architecture (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md)** — Detailed LangGraph topology, Neo4j graph schema, Clarifier sequence diagram, and Studio 3-zone layout.
+- **[Mathematical Algorithms (`docs/ALGORITHMS.md`)](docs/ALGORITHMS.md)** — Exact equations, parameters, and flow diagrams for `MICA`, `Bayesian LR`, `Shannon IG`, and `Citation Verification`.
+- **[Complete Technical Reference (`PROJECT_DOCUMENTATION.md`)](PROJECT_DOCUMENTATION.md)** — Full module inventory, schema specification, LLM pool resilience, clinical case walkthrough, and Render/Vercel deployment guide.
+- **[Frontend Studio Guide (`frontend/README.md`)](frontend/README.md)** — React 19 UI structure, CSS paper/telemetry system, and SSE state hook (`useAnalysis`).

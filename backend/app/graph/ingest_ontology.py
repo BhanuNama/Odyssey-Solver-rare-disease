@@ -23,10 +23,42 @@ from neo4j import GraphDatabase
 
 from app.config import DATA_DIR, NEO4J_PASSWORD, NEO4J_URI, NEO4J_USER
 from app.graph.knowledge_store import OntologyKnowledgeStore, parse_hp_obo
-from loader.setup_indexes import create_indexes
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 logger = logging.getLogger(__name__)
+
+
+def create_indexes(driver) -> None:
+    """Create Neo4j full-text and property indexes for Phenotype, Disease, and Gene nodes."""
+    statements = [
+        (
+            "full-text index 'phenotype_names'",
+            """
+            CREATE FULLTEXT INDEX phenotype_names IF NOT EXISTS
+            FOR (p:Phenotype)
+            ON EACH [p.name, p.synonyms]
+            """,
+        ),
+        (
+            "property index on Phenotype(id)",
+            "CREATE INDEX phenotype_id IF NOT EXISTS FOR (p:Phenotype) ON (p.id)",
+        ),
+        (
+            "property index on Disease(id)",
+            "CREATE INDEX disease_id IF NOT EXISTS FOR (d:Disease) ON (d.id)",
+        ),
+        (
+            "property index on Gene(symbol)",
+            "CREATE INDEX gene_symbol IF NOT EXISTS FOR (g:Gene) ON (g.symbol)",
+        ),
+    ]
+    with driver.session() as session:
+        for label, cypher in statements:
+            try:
+                session.run(cypher)
+                logger.info(f"Ensured {label}")
+            except Exception as exc:
+                logger.warning(f"Index creation warning ({label}): {exc}")
 
 
 def ingest_store_to_neo4j(store: OntologyKnowledgeStore, driver, batch_size: int = 4000) -> None:

@@ -1,16 +1,45 @@
-# React + Vite
+# Odyssey-Dx V2 — Frontend Clinical Studio
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Interactive React 19 + Vite 8 workbench styled with a **"Clinical Paper Atelier × Precision Molecular Telemetry"** design system ([index.css](src/index.css)).
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Workspace Flow & Component Architecture
 
-## React Compiler
+```mermaid
+flowchart TD
+    L["LandingPage.jsx (Split Hero · SVG DNA Helix · Live Bayesian Simulator)"] -->|"Launch Studio"| Nav["Layout.jsx (Floating Header · Cases & Health Drawer · Phenopacket Export)"]
+    Nav --> Tab{"Active View"}
+    Tab -->|"Overview (Idle)"| Intake["CaseInput.jsx (4 Vignettes · Onset Pills · .phenopacket.json Import)"]
+    Tab -->|"Overview (Active)"| Cockpit["3-Zone Clinical Cockpit (App.jsx)"]
+    Tab -->|"Specialist Debate"| Debate["SpecialistDebate.jsx (Disease / System View + Citation Audit)"]
+    Tab -->|"Knowledge Graph"| Graph["GraphVisualization.jsx (Interactive 3-Tier SVG Graph + Cypher Inspector)"]
+    Tab -->|"Benchmarks"| Bench["BenchmarkView.jsx (100-Case Phenopacket Ablation Telemetry)"]
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+    subgraph Cockpit ["3-Zone Clinical Cockpit"]
+        Left["Left Rail: OnsetTimeline.jsx + PhenotypePanel.jsx"]
+        Center["Center Stage: RankingList.jsx (#1 Posterior Ring) + RankingCard.jsx"]
+        Right["Right Rail: ClarifierPanel.jsx (<30ms IG) + NextStepsPanel.jsx (T1/T2/T3 Tabs)"]
+    end
+```
 
-## Expanding the Oxlint configuration
+---
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## State & API Layer
+
+- **`src/hooks/useAnalysis.js`**: Connects to `POST /v1/diagnose/stream` (SSE) with automatic fallback to `POST /v1/diagnose`, plus optimistic `< 30 ms` live updates via `POST /v1/clarify`.
+- **`src/hooks/useCases.js`**: Persists up to 20 completed diagnostic sessions in browser `localStorage` (`rds_case_history`).
+- **`src/utils/api.js`**: Typed fetch wrappers for diagnosis, SSE streaming, Shannon IG clarifier updates, vignettes, Phenopacket v2 parse/export, benchmarks, and health telemetry.
+
+---
+
+## Commands
+
+```bash
+npm install     # Install React 19, Lucide icons, Vite, and Oxlint
+npm run dev     # Start dev server (http://localhost:5173 -> backend :8000)
+npm run lint    # Run Oxlint checks (0 errors, 0 warnings)
+npm run build   # Bundle production build into dist/
+```
+
+Set `VITE_API_URL` in `.env` when targeting a deployed FastAPI backend (defaults to `http://localhost:8000` in [constants.js](src/utils/constants.js)).

@@ -1,24 +1,21 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 
 const STORAGE_KEY = 'rds_case_history';
+
+function readStoredCases() {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    return stored ? JSON.parse(stored) : [];
+  } catch {
+    return [];
+  }
+}
 
 /**
  * Hook for managing case history in localStorage.
  */
 export function useCases() {
-  const [cases, setCases] = useState([]);
-
-  // Load from localStorage on mount
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        setCases(JSON.parse(stored));
-      }
-    } catch {
-      setCases([]);
-    }
-  }, []);
+  const [cases, setCases] = useState(readStoredCases);
 
   // Save case
   const saveCase = useCallback((caseData) => {
