@@ -25,20 +25,19 @@ export default function HealthStatus() {
   };
 
   return (
-    <div className="health-status-container">
-      {['api', 'neo4j', 'llm'].map(key => {
+    <div className="flex flex-col gap-xs">
+      {['api', 'neo4j', 'llm'].map((key) => {
         const Icon = SERVICE_ICONS[key] || Server;
         const status = getStatus(health[key]);
-
         return (
-          <div className="health-row" key={key}>
+          <div key={key} className="flex items-center justify-between text-xs" style={{ padding: '4px 0' }}>
             <div className="flex items-center gap-xs">
-              <Icon size={12} className="text-secondary" />
-              <span className="health-label">{key.toUpperCase()}</span>
+              <Icon size={12} className="text-muted" />
+              <span style={{ fontWeight: 700, color: 'var(--ink-secondary)' }}>{key.toUpperCase()}</span>
             </div>
             <div className="flex items-center gap-xs">
               <span className={`status-dot ${status}`} />
-              <span className="health-status">{health[key]}</span>
+              <span className="mono text-muted" style={{ fontSize: '0.68rem' }}>{health[key]}</span>
             </div>
           </div>
         );

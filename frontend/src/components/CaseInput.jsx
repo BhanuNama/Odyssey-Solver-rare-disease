@@ -4,12 +4,13 @@ import {
   Play,
   X,
   Upload,
-  Clock,
   Zap,
   Activity,
   Eye,
   Heart,
   Brain,
+  ChevronDown,
+  Edit3,
 } from 'lucide-react';
 import { FALLBACK_VIGNETTES, ONSET_OPTIONS } from '../utils/constants';
 import { fetchVignettes, parsePhenopacketFile } from '../utils/api';
@@ -24,11 +25,13 @@ export default function CaseInput({
   onNotesChange,
   onsetFilter,
   onOnsetFilterChange,
+  hasResults = false,
 }) {
   const [internalNotes, setInternalNotes] = useState('');
   const [vignettes, setVignettes] = useState(FALLBACK_VIGNETTES);
   const [selectedVignetteId, setSelectedVignetteId] = useState(null);
   const [importStatus, setImportStatus] = useState('');
+  const [expanded, setExpanded] = useState(true);
   const fileInputRef = useRef(null);
 
   const notes = externalNotes !== undefined ? externalNotes : internalNotes;
@@ -44,6 +47,11 @@ export default function CaseInput({
       })
       .catch(() => {});
   }, []);
+
+  // Automatically tuck intake sheet neatly when results arrive so differential & clarifier lead
+  useEffect(() => {
+    if (hasResults) setExpanded(false);
+  }, [hasResults]);
 
   const handleSubmit = () => {
     if (notes.trim() && !isRunning) {
@@ -91,55 +99,40 @@ export default function CaseInput({
   };
 
   return (
-    <div className="glass-card elevated animate-fade-in">
-      <div className="flex items-center justify-between mb-md" style={{ flexWrap: 'wrap', gap: 10 }}>
-        <div>
-          <div className="flex items-center gap-xs">
-            <FileText size={18} className="text-primary" />
-            <h3 className="card-section-title">
-              Patient Clinical <em>Notes &amp; Phenopackets</em>
-            </h3>
-          </div>
-          <p className="text-sm text-secondary" style={{ marginTop: 2 }}>
-            Enter clinical findings, import a GA4GH <code>.phenopacket.json</code>, or launch a 1-click vignette
-          </p>
-        </div>
-
-        <div className="flex items-center gap-sm" style={{ flexWrap: 'wrap' }}>
+    <section className="paper-sheet anim-sheet">
+      <div
+        className="paper-sheet-header"
+        style={{ cursor: hasResults ? 'pointer' : 'default' }}
+        onClick={() => hasResults && setExpanded(!expanded)}
+      >
+        <div className="flex items-center gap-sm">
           <div
-            className="flex items-center gap-xs"
             style={{
-              background: '#ffffff',
-              padding: '5px 10px',
-              borderRadius: 'var(--radius-full)',
-              border: '1px solid var(--border-subtle)',
-              boxShadow: 'var(--shadow-xs)',
+              width: 34,
+              height: 34,
+              borderRadius: 10,
+              background: 'var(--cobalt-soft)',
+              color: 'var(--cobalt)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
           >
-            <Clock size={13} className="text-primary" />
-            <select
-              aria-label="Age of Onset Filter"
-              value={onsetFilter || ''}
-              onChange={(e) => onOnsetFilterChange?.(e.target.value)}
-              disabled={isRunning}
-              style={{
-                border: 'none',
-                background: 'transparent',
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                color: 'var(--text-primary)',
-                outline: 'none',
-                cursor: 'pointer',
-              }}
-            >
-              {ONSET_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+            <FileText size={17} />
           </div>
+          <div>
+            <div style={{ fontWeight: 800, fontSize: '0.98rem', letterSpacing: '-0.01em' }}>
+              Clinical Intake <span className="serif-italic" style={{ color: 'var(--cobalt)', fontSize: '1.1rem' }}>Dossier</span>
+            </div>
+            <div className="text-xs text-muted">
+              {!expanded && notes
+                ? `${notes.slice(0, 96)}${notes.length > 96 ? '…' : ''}`
+                : 'Select a 1-click vignette, import a GA4GH .phenopacket.json, or paste notes'}
+            </div>
+          </div>
+        </div>
 
+        <div className="flex items-center gap-sm" onClick={(e) => e.stopPropagation()}>
           <input
             ref={fileInputRef}
             type="file"
@@ -148,95 +141,130 @@ export default function CaseInput({
             style={{ display: 'none' }}
           />
           <button
-            className="btn btn-secondary btn-sm"
+            className="btn-ink btn-ink-paper btn-sm"
             onClick={() => fileInputRef.current?.click()}
             disabled={isRunning}
-            title="Import GA4GH Phenopacket v2 JSON"
           >
-            <Upload size={14} style={{ marginRight: 6 }} />
+            <Upload size={13} />
             <span>Import .phenopacket.json</span>
           </button>
-        </div>
-      </div>
 
-      {/* Zero-Login 1-Click Clinical Vignettes */}
-      <div style={{ marginBottom: 14 }}>
-        <div className="text-xs font-semibold text-muted uppercase tracking-wider flex items-center gap-xs" style={{ marginBottom: 8 }}>
-          <Zap size={11} className="text-primary" />
-          <span>1-Click Anonymized Clinical Vignettes</span>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
-          {vignettes.map((v, idx) => {
-            const VIcon = VIGNETTE_ICONS[idx % VIGNETTE_ICONS.length];
-            const isSelected = selectedVignetteId === v.id;
-            return (
-              <button
-                key={v.id}
-                type="button"
-                onClick={() => handleVignetteClick(v)}
-                disabled={isRunning}
-                className={`vignette-card${isSelected ? ' selected' : ''}`}
-              >
-                <div className="flex items-center justify-between" style={{ width: '100%' }}>
-                  <span style={{ fontSize: '0.68rem', color: 'var(--accent-primary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                    {v.subtitle}
-                  </span>
-                  <VIcon size={13} className="text-primary" />
-                </div>
-                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.3 }}>
-                  {v.title}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {importStatus && (
-        <div className="text-xs animate-fade-in" style={{ marginBottom: 8, color: 'var(--accent-teal)', fontWeight: 600 }}>
-          {importStatus}
-        </div>
-      )}
-
-      <textarea
-        className="textarea"
-        value={notes}
-        onChange={(e) => {
-          setSelectedVignetteId(null);
-          setNotes(e.target.value);
-        }}
-        onKeyDown={handleKeyDown}
-        placeholder="Enter patient clinical notes here, or select a 1-click vignette above..."
-        disabled={isRunning}
-        rows={5}
-      />
-
-      <div className="flex items-center justify-between" style={{ marginTop: 'var(--space-md)', flexWrap: 'wrap', gap: 10 }}>
-        <div className="flex items-center gap-md">
-          <span className="text-xs text-muted">{notes.length} characters</span>
-          <span className="text-xs text-muted flex items-center gap-xs">
-            <kbd className="kbd-shortcut">Ctrl</kbd> + <kbd className="kbd-shortcut">Enter</kbd> to run
-          </span>
-        </div>
-
-        <div className="flex gap-sm">
-          {isRunning ? (
-            <button className="btn btn-secondary" onClick={onCancel}>
-              <X size={16} style={{ marginRight: 6 }} />
-              <span>Cancel</span>
-            </button>
-          ) : (
+          {hasResults && (
             <button
-              className="btn btn-primary btn-lg"
-              onClick={handleSubmit}
-              disabled={!notes.trim()}
+              className="btn-ink btn-ink-ghost btn-sm"
+              onClick={() => setExpanded(!expanded)}
             >
-              <Play size={16} fill="currentColor" style={{ marginRight: 6 }} />
-              <span>Analyze Case</span>
+              <Edit3 size={13} />
+              <span>{expanded ? 'Collapse' : 'Edit Case'}</span>
+              <ChevronDown
+                size={14}
+                style={{ transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 260ms var(--ease-buttery)' }}
+              />
             </button>
           )}
         </div>
       </div>
-    </div>
+
+      <div className={`accordion-wrap${expanded ? ' open' : ''}`}>
+        <div className="accordion-inner">
+          <div className="paper-sheet-body flex flex-col gap-md">
+            {/* 4 Zero-Login Tactile Vignettes */}
+            <div>
+              <div className="flex items-center gap-xs text-xs text-muted" style={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 8 }}>
+                <Zap size={12} className="text-primary" />
+                <span>1-Click Anonymized Clinical Vignettes</span>
+              </div>
+              <div className="vignette-grid">
+                {vignettes.map((v, idx) => {
+                  const VIcon = VIGNETTE_ICONS[idx % VIGNETTE_ICONS.length];
+                  const isSel = selectedVignetteId === v.id;
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      disabled={isRunning}
+                      onClick={() => handleVignetteClick(v)}
+                      className={`vignette-sheet${isSel ? ' selected' : ''}`}
+                    >
+                      <div className="flex items-center justify-between" style={{ width: '100%' }}>
+                        <span className="text-xs text-primary" style={{ fontWeight: 700, fontSize: '0.67rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                          {v.subtitle}
+                        </span>
+                        <VIcon size={13} className="text-primary" />
+                      </div>
+                      <div style={{ fontSize: '0.81rem', fontWeight: 700, color: 'var(--ink-primary)', lineHeight: 1.32 }}>
+                        {v.title}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Segmented Age-of-Onset Filter */}
+            <div className="flex items-center justify-between flex-wrap gap-sm">
+              <div className="flex items-center gap-sm flex-wrap">
+                <span className="text-xs text-muted" style={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                  Onset Window:
+                </span>
+                <div className="segmented-bar">
+                  {ONSET_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      disabled={isRunning}
+                      onClick={() => onOnsetFilterChange?.(opt.value)}
+                      className={`segmented-pill${(onsetFilter || '') === opt.value ? ' active' : ''}`}
+                    >
+                      {opt.value ? opt.label.split(' ')[0] : 'All Ages'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {importStatus && (
+                <span className="tag-pill tag-emerald">{importStatus}</span>
+              )}
+            </div>
+
+            <textarea
+              className="dossier-textarea"
+              value={notes}
+              onChange={(e) => {
+                setSelectedVignetteId(null);
+                setNotes(e.target.value);
+              }}
+              onKeyDown={handleKeyDown}
+              placeholder="Paste patient clinical observations, physical exam signs, lab values, onset timeline, and family history..."
+              disabled={isRunning}
+              rows={4}
+            />
+
+            <div className="flex items-center justify-between flex-wrap gap-sm">
+              <div className="flex items-center gap-md text-xs text-muted">
+                <span className="mono">{notes.length} chars</span>
+                <span>Press <kbd style={{ padding: '1px 5px', background: '#fff', border: '1px solid var(--line-strong)', borderRadius: 4, fontFamily: 'var(--font-mono)', fontSize: '0.68rem' }}>Ctrl+Enter</kbd> to analyze</span>
+              </div>
+
+              {isRunning ? (
+                <button className="btn-ink btn-ink-paper" onClick={onCancel}>
+                  <X size={15} />
+                  <span>Cancel Run</span>
+                </button>
+              ) : (
+                <button
+                  className="btn-ink btn-ink-cobalt"
+                  onClick={handleSubmit}
+                  disabled={!notes.trim()}
+                >
+                  <Play size={14} fill="currentColor" />
+                  <span>Analyze Clinical Case</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
