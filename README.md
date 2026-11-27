@@ -10,18 +10,19 @@ Odyssey-Dx V2 is an investigational rare genetic disease clinical decision suppo
 
 ## Table of Contents
 
-1. [Why Odyssey-Dx V2 (Core Philosophy)](#-why-odyssey-dx-v2-core-philosophy)
-2. [System Architecture & Graph Schema](#-system-architecture--graph-schema)
-3. [Algorithms 1–4 Deep Dive](#-algorithms-14-deep-dive)
-4. [Multi-Agent LangGraph Board & LLM Failover Pool](#-multi-agent-langgraph-board--llm-failover-pool)
-5. [Real-Time `< 30 ms` Active Clarifier Loop](#-real-time--30-ms-active-clarifier-loop)
-6. [100-Case GA4GH Phenopacket Benchmark](#-100-case-ga4gh-phenopacket-benchmark)
-7. [FastAPI Backend & SSE API Reference](#-fastapi-backend--sse-api-reference)
-8. [Frontend Workbench: Landing & 3-Zone Clinical Studio](#-frontend-workbench-landing--3-zone-clinical-studio)
-9. [Zero-Login Vignettes & GA4GH Phenopacket v2](#-zero-login-vignettes--ga4gh-phenopacket-v2)
-10. [Repository Structure](#-repository-structure)
-11. [Local Setup, Neo4j Ingestion & Testing](#-local-setup-neo4j-ingestion--testing)
-12. [Cloud & Docker Deployment](#-cloud--docker-deployment)
+1. [Why Odyssey-Dx V2 (Core Philosophy)](#why-odyssey-dx-v2-core-philosophy)
+2. [System Architecture & Graph Schema](#system-architecture--graph-schema)
+3. [Algorithms 1–4 Deep Dive](#algorithms-14-deep-dive)
+4. [Multi-Agent LangGraph Board & LLM Failover Pool](#multi-agent-langgraph-board--llm-failover-pool)
+5. [Real-Time `< 30 ms` Active Clarifier Loop](#real-time--30-ms-active-clarifier-loop)
+6. [Where GraphRAG Invokes & Stage-by-Stage Worked Example](#where-graphrag-invokes--stage-by-stage-worked-example)
+7. [100-Case GA4GH Phenopacket Benchmark](#100-case-ga4gh-phenopacket-benchmark)
+8. [FastAPI Backend & SSE API Reference](#fastapi-backend--sse-api-reference)
+9. [Frontend Workbench: Landing & 3-Zone Clinical Studio](#frontend-workbench-landing--3-zone-clinical-studio)
+10. [Zero-Login Vignettes & GA4GH Phenopacket v2](#zero-login-vignettes--ga4gh-phenopacket-v2)
+11. [Repository Structure](#repository-structure)
+12. [Local Setup, Neo4j Ingestion & Testing](#local-setup-neo4j-ingestion--testing)
+13. [Cloud & Docker Deployment](#cloud--docker-deployment)
 
 ---
 
@@ -183,6 +184,77 @@ sequenceDiagram
     API-->>Hook: ClarifyResponse (latency_ms < 30 ms)
     Hook-->>UI: Update Rank #1 Ring, Dossiers & 3-Tier Graph Live
 ```
+
+---
+
+## Where GraphRAG Invokes & Stage-by-Stage Worked Example
+
+Odyssey-Dx V2 uses a **hybrid GraphRAG execution model**: Neo4j stores the ontology graph and serves Lucene full-text / ID verification queries when connected, while latency-critical multi-hop `IS_A*` + Bayesian LR traversal runs in memory over the synced `OntologyKnowledgeStore` so candidate retrieval finishes in `< 150 ms`.
+
+| Phase | Code Call Site | Graph / Store Action |
+| :--- | :--- | :--- |
+| **0. Startup** | `lifespan()` in [`backend/app/main.py`](backend/app/main.py) | Warms `OntologyKnowledgeStore` (`12,883` diseases, `19,894` HPO terms) & binds `_neo4j_driver` via `set_driver()`. |
+| **1. HPO Grounding** | `extract_node()` in [`backend/app/agents/workflow.py`](backend/app/agents/workflow.py) | Runs Neo4j Lucene **`HPO_LOOKUP_QUERY`** ([`queries.py`](backend/app/queries.py)) for each extracted phrase; falls back to `store.search_hpo()`. |
+| **2. GraphRAG Core** | `retrieve_node()` in [`backend/app/agents/workflow.py`](backend/app/agents/workflow.py) | Calls **`score_diseases_v2()`** ([`mica_bayes.py`](backend/app/graph/mica_bayes.py)) + **`select_next_best_questions()`** ([`info_gain.py`](backend/app/graph/info_gain.py)) over `IS_A*` closures, Orphanet `freq_prob`, onset windows & gene edges. |
+| **3. LLM Grounding** | `specialist_worker_node()` in [`backend/app/agents/workflow.py`](backend/app/agents/workflow.py) | Feeds specialists **only** the GraphRAG shortlist (`CANDIDATES_KEPT = 10`, top `5` critiqued) + matched HPOs & causative genes. |
+| **4. Citation Audit** | `verify_all_citations()` in [`backend/app/agents/citation_verifier.py`](backend/app/agents/citation_verifier.py) | Validates `HP:*` & `ORPHA:*`/`OMIM:*` against Neo4j (`VERIFY_HPO_IDS_QUERY` / `VERIFY_DISEASE_IDS_QUERY`) + `OntologyKnowledgeStore` + NCBI `PMID:*`. |
+| **5. Live Clarifier** | `clarify()` (`POST /v1/clarify`) in [`backend/app/main.py`](backend/app/main.py) | Re-runs **only** `score_diseases_v2()` + `select_next_best_questions()` in `< 30 ms` with zero LLM calls. |
+
+### Worked Example Trace: `6-Year-Old Boy with Weakness & High CK`
+
+Suppose the clinician submits this clinical note to `POST /v1/diagnose/stream`:
+
+> *"6-year-old boy. Progressive proximal muscle weakness since age 3, markedly elevated serum creatine kinase (CK 14,500 U/L), calf pseudohypertrophy, Gowers sign, delayed speech and language development. No seizures."*
+
+#### Stage 1 — `extract_node` (Clinical Text -> Canonical `HP:` Nodes)
+- Parses structured phrases (`ExtractedPhenotypes`) or runs deterministic fallback (`_heuristic_extract_phenotypes`), detects `patient_onset_bucket = "childhood"`, and resolves each phrase via Neo4j `HPO_LOOKUP_QUERY` or `store.search_hpo()`:
+  ```json
+  {
+    "patient_onset_bucket": "childhood",
+    "phenotypes": [
+      {"text": "proximal muscle weakness", "hpo_id": "HP:0003701", "hpo_label": "Proximal muscle weakness", "negated": false, "onset": "age 3", "onset_bucket": "childhood", "system": "musculoskeletal"},
+      {"text": "elevated serum creatine kinase", "hpo_id": "HP:0003236", "hpo_label": "Elevated circulating creatine kinase concentration", "negated": false, "onset": "", "onset_bucket": "childhood", "system": "metabolic"},
+      {"text": "calf pseudohypertrophy", "hpo_id": "HP:0003707", "hpo_label": "Calf muscle pseudohypertrophy", "negated": false, "onset": "", "onset_bucket": "childhood", "system": "musculoskeletal"},
+      {"text": "Gowers sign", "hpo_id": "HP:0003391", "hpo_label": "Gowers sign", "negated": false, "onset": "", "onset_bucket": "childhood", "system": "musculoskeletal"},
+      {"text": "delayed speech", "hpo_id": "HP:0000750", "hpo_label": "Delayed speech and language development", "negated": false, "onset": "", "onset_bucket": "childhood", "system": "neurology"},
+      {"text": "seizures", "hpo_id": "HP:0001250", "hpo_label": "Seizure", "negated": true, "onset": "", "onset_bucket": "childhood", "system": "neurology"}
+    ]
+  }
+  ```
+- Emits SSE `stage: "extract"`.
+
+#### Stage 2 — `retrieve_node` (**GraphRAG Execution: `score_diseases_v2` + `select_next_best_questions`**)
+1. Splits evidence into `present_ids = ["HP:0003701", "HP:0003236", "HP:0003707", "HP:0003391", "HP:0000750"]` and `absent_ids = ["HP:0001250"]`.
+2. Walks `IS_A*` ancestors (`IC >= 0.8`) via `store.ancestor_to_diseases` to pull candidate disorders without scanning unrelated graph branches.
+3. Computes **Resnik `MICA`** similarity + **Orphanet Bayesian `LR+` / `LR-`**:
+   - Rewards direct and common-ancestor hits (`freq_prob` up to `0.99`).
+   - Applies $\text{LR}_-$ penalty when excluded `HP:0001250` (*Seizure*) is expected by a competing candidate ($P > 0.05$).
+   - Applies `+0.65` log-odds boost when `childhood` matches Orphanet `onset_buckets` (or `-1.85` on mismatch).
+   - Softmax-normalizes Top-`10` `log_odds` into `bayesian_posterior` (`0%–100%`) and attaches causative `genes` (e.g., `DMD`) and `annotations[disease_id]`.
+4. Runs `select_next_best_questions()` across Top-`10` graph neighborhoods to emit the Top-`3` highest-IG Yes/No questions.
+- Emits SSE `stage: "retrieve"`.
+
+#### Stage 3 — 6 Parallel `specialist_worker_node` Calls (`LangGraph Send`)
+- `route_after_retrieve` dispatches all `6` domain specialists (`neurology`, `genetics`, `metabolic`, `musculoskeletal`, `cardiology`, `sensory`) in parallel across Groq / NVIDIA NIM slots.
+- Specialists **only critique the GraphRAG Top-5 candidates** (preventing invented syndromes): e.g., `musculoskeletal` returns `support` on Duchenne Muscular Dystrophy citing `HP:0003701`, `HP:0003707`, `HP:0003391`; `neurology` evaluates speech delay (`HP:0000750`) + absence of seizures (`HP:0001250`); `cardiology` flags baseline cardiomyopathy surveillance.
+- Emits incremental SSE `stage: "specialist"` events (`opinions_count: 1..6`).
+
+#### Stage 4 — `reviewer_node` (Algorithm 4 Citation Verifier + Red-Team Gate)
+- `verify_all_citations()` checks every cited `HP:*`, `ORPHA:*`/`OMIM:*`, and `PMID:*` against `OntologyKnowledgeStore` / Neo4j and NCBI `esummary.fcgi`, stripping any unverified token.
+- Runs deterministic guardrails: `check_contradictions()` (`obligate_contradiction` if $P \ge 0.80$ absent), `check_onset_mismatches()`, `check_unexplained()`, and `check_specialist_divergence()`.
+- If `round < 1` and divergence or an obligate contradiction occurs, `route_after_reviewer` triggers **at most 1 targeted rebuttal turn**; otherwise flows to `cmo`.
+- Emits SSE `stage: "reviewer"`.
+
+#### Stage 5 — `cmo_node` (Calibrated Composite Synthesis)
+- Deduplicates specialist stances, blends GraphRAG score with panel consensus, subtracts `0.08` per major objection (`0.65 * graph_score + 0.35 * panel_scaled - 0.08 * major_count`), and ranks **Top-`5`** candidates (with **Duchenne Muscular Dystrophy (`DMD`)** ranked `#1`).
+- Emits SSE `stage: "cmo"`.
+
+#### Stage 6 — `plan_next_node` (Confirmatory Testing Roadmap)
+- Builds `examine_next` (Rank `#1` annotations minus Rank `#2` annotations minus patient findings), `still_unexplained`, and a 3-tier Cost-vs-Yield lab plan (`Tier 1`: Serum CK, AST/ALT, Lactate & metabolic screen -> `Tier 2`: `DMD` targeted panel + MLPA/CNV deletion/duplication analysis -> `Tier 3`: Trio WES/WGS).
+- Emits SSE `stage: "plan_next"` followed by `stage: "complete"`.
+
+#### Stage 7 — Live `POST /v1/clarify` Loop (`< 30 ms`)
+- When the clinician toggles **Present / Absent / Skip** on a Shannon IG question in the Studio's right rail, `POST /v1/clarify` bypasses all LLM stages and re-runs **only `score_diseases_v2()` + `select_next_best_questions()`**, immediately updating the Rank `#1` posterior ring, differential order, and 3-tier knowledge graph.
 
 ---
 
