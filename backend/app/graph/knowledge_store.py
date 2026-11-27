@@ -280,14 +280,24 @@ class OntologyKnowledgeStore:
         hid = hpo_id.strip()
         return self.alt_ids.get(hid, hid)
 
+    @staticmethod
+    def _tokenize(text: str) -> set[str]:
+        raw = re.findall(r"[a-z0-9]{3,}", text.lower())
+        tokens: set[str] = set()
+        for t in raw:
+            tokens.add(t)
+            if len(t) > 4 and t.endswith("s"):
+                tokens.add(t[:-1])
+        return tokens
+
     def _ensure_token_index(self) -> None:
         if self._token_index is not None:
             return
         idx: dict[str, list[str]] = defaultdict(list)
         for hid, name in self.hpo_names.items():
-            tokens = set(re.findall(r"[a-z0-9]{3,}", name.lower()))
+            tokens = self._tokenize(name)
             for syn in self.hpo_synonyms.get(hid, ()):
-                tokens.update(re.findall(r"[a-z0-9]{3,}", syn.lower()))
+                tokens.update(self._tokenize(syn))
             for tok in tokens:
                 idx[tok].append(hid)
         self._token_index = dict(idx)
@@ -297,14 +307,16 @@ class OntologyKnowledgeStore:
         clean = phrase.strip().lower()
         if not clean:
             return []
-        # Exact label match first
+        clean_singular = clean[:-1] if len(clean) > 4 and clean.endswith("s") else clean
+        # Exact label or synonym match first
         for hid, name in self.hpo_names.items():
-            if name.lower() == clean:
+            nl = name.lower()
+            if nl == clean or nl == clean_singular:
                 return [{"id": hid, "label": name, "score": 10.0}]
 
         self._ensure_token_index()
         assert self._token_index is not None
-        q_tokens = set(re.findall(r"[a-z0-9]{3,}", clean))
+        q_tokens = self._tokenize(clean)
         if not q_tokens:
             return []
 
@@ -318,7 +330,7 @@ class OntologyKnowledgeStore:
             if hits == 0:
                 continue
             name = self.hpo_names[hid]
-            name_tokens = set(re.findall(r"[a-z0-9]{3,}", name.lower()))
+            name_tokens = self._tokenize(name)
             union_sz = max(len(q_tokens | name_tokens), 1)
             jaccard = hits / union_sz
             bonus = 0.5 if clean in name.lower() else 0.0

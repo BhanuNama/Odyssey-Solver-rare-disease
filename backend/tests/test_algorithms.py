@@ -166,8 +166,14 @@ def test_phenopacket_roundtrip():
     assert "HP:0001249" in parsed["absent_ids"]
 
 
-def test_fastapi_endpoints():
-    """Verify /v1/health, /v1/vignettes, /v1/clarify, and /v1/diagnose (with pre-grounded phenotypes)."""
+def test_fastapi_endpoints(monkeypatch):
+    """Verify /v1/health, /v1/vignettes, /v1/clarify, and /v1/diagnose (deterministic mode)."""
+    import app.agents.workflow as wf
+
+    monkeypatch.setattr(wf, "_has_llm_credentials", lambda: False)
+    monkeypatch.setattr(wf, "_llm", None)
+    monkeypatch.setattr(wf, "_llm_pool", [])
+
     with TestClient(app) as client:
         r_health = client.get("/v1/health")
         assert r_health.status_code == 200

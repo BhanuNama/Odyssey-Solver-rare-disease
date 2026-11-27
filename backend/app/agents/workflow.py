@@ -1,3 +1,4 @@
+
 """
 LangGraph V2 Orchestration Workflow for Odyssey-Dx.
 
@@ -37,6 +38,7 @@ from app.config import (
     CANDIDATES_KEPT,
     FULLTEXT_CUTOFF,
     GRAPH_WEIGHT,
+    LLM_FALLBACK_MODELS,
     LLM_MODEL,
     MAJOR_PENALTY,
     MAX_REBUTTAL_ROUNDS,
@@ -59,6 +61,7 @@ logger = logging.getLogger(__name__)
 
 _driver: Driver | None = None
 _llm: Any = None
+_llm_pool: list[Any] = []
 
 
 def set_driver(driver: Driver | None) -> None:
@@ -67,8 +70,10 @@ def set_driver(driver: Driver | None) -> None:
 
 
 def set_llm(llm: Any) -> None:
-    global _llm
+    global _llm, _llm_pool
     _llm = llm
+    if llm is not None and not _llm_pool:
+        _llm_pool = [llm]
 
 
 def get_driver() -> Driver | None:
@@ -83,30 +88,84 @@ def _has_llm_credentials() -> bool:
     )
 
 
-def get_llm() -> Any:
-    global _llm
-    if _llm is None:
-        if not _has_llm_credentials():
+def _init_model_instance(model_str: str) -> Any | None:
+    try:
+        # Groq enforces 1,000 OTPM / 8,000 TPM on free tier; OpenRouter needs higher max_tokens.
+        max_tok = 700 if model_str.startswith("groq:") else 1200
+        kwargs: dict[str, Any] = {
+            "temperature": 0,
+            "max_tokens": max_tok,
+            "max_retries": 0,
+            "timeout": 12,
+        }
+        if "gpt-oss" in model_str:
+            kwargs["reasoning_effort"] = "low"
+        if model_str.startswith("groq:") and not os.getenv("GROQ_API_KEY"):
             return None
-        kwargs: dict[str, Any] = {"temperature": 0, "max_tokens": 2000}
+        if model_str.startswith("openai:") and not os.getenv("OPENAI_API_KEY"):
+            return None
+        if model_str.startswith("anthropic:") and not os.getenv("ANTHROPIC_API_KEY"):
+            return None
         base_url = os.getenv("OPENAI_API_BASE") or os.getenv("OPENAI_BASE_URL")
-        if base_url and LLM_MODEL.startswith("openai:"):
+        if base_url and model_str.startswith("openai:"):
             kwargs["base_url"] = base_url
-        _llm = init_chat_model(LLM_MODEL, **kwargs)
-    return _llm
+        return init_chat_model(model_str, **kwargs)
+    except Exception as exc:
+        logger.warning(f"Failed initializing model '{model_str}': {exc}")
+        return None
+
+
+def get_llm_pool() -> list[Any]:
+    """Initialize and return the ordered pool of available free/fallback LLMs."""
+    global _llm, _llm_pool
+    if _llm_pool:
+        return _llm_pool
+    if not _has_llm_credentials():
+        return []
+    model_names = list(dict.fromkeys([LLM_MODEL, *LLM_FALLBACK_MODELS]))
+    pool: list[Any] = []
+    for name in model_names:
+        inst = _init_model_instance(name)
+        if inst is not None:
+            pool.append(inst)
+    _llm_pool = pool
+    if pool and _llm is None:
+        _llm = pool[0]
+    return _llm_pool
+
+
+def get_llm() -> Any:
+    pool = get_llm_pool()
+    return pool[0] if pool else None
+
+
+def get_llm_for_slot(slot_idx: int) -> Any:
+    """Round-robin across available independent TPM buckets for parallel specialists."""
+    pool = get_llm_pool()
+    if not pool:
+        return None
+    return pool[slot_idx % len(pool)]
 
 
 def _safe_structured_call(llm: Any, schema: type, prompt: str, max_retries: int = 3) -> Any:
-    schema_json = json.dumps(schema.model_json_schema(), indent=2)
+    # Compact schema representation cuts prompt token spend by ~40%
+    schema_json = json.dumps(schema.model_json_schema(), separators=(",", ":"))
     full_prompt = (
         f"{prompt}\n\n"
-        "IMPORTANT: Return ONLY a valid JSON object matching the schema below.\n"
-        f"JSON Schema:\n{schema_json}"
+        "Return ONLY valid JSON matching this schema:\n"
+        f"{schema_json}"
     )
 
-    for attempt in range(max_retries):
+    pool = get_llm_pool()
+    candidates = [llm] + [m for m in pool if m is not llm] if llm is not None else pool
+    if not candidates:
+        raise RuntimeError("No LLM configured")
+
+    last_exc: Exception | None = None
+    for idx in range(max(max_retries, len(candidates))):
+        model_inst = candidates[idx % len(candidates)]
         try:
-            response = llm.invoke(full_prompt)
+            response = model_inst.invoke(full_prompt)
             content = response.content if hasattr(response, "content") else str(response)
             if isinstance(content, list):
                 content = "\n".join(
@@ -116,7 +175,7 @@ def _safe_structured_call(llm: Any, schema: type, prompt: str, max_retries: int 
             elif not isinstance(content, str):
                 content = str(content)
 
-            clean = content.strip()
+            clean = re.sub(r"<think>.*?</think>", "", content, flags=re.DOTALL).strip()
             if clean.startswith("```json"):
                 clean = clean[7:]
             elif clean.startswith("```"):
@@ -130,16 +189,15 @@ def _safe_structured_call(llm: Any, schema: type, prompt: str, max_retries: int 
             parsed = json.loads(raw_json)
             return schema.model_validate(parsed)
         except Exception as exc:
+            last_exc = exc
             err_str = str(exc)
             if "429" in err_str or "Rate limit" in err_str or "RESOURCE_EXHAUSTED" in err_str:
-                wait_time = min(20, 4 * (attempt + 1))
-                logger.warning(f"LLM rate limit hit, waiting {wait_time}s...")
-                time.sleep(wait_time)
+                logger.warning("LLM rate limit hit; failing over to next model in pool...")
+                if idx >= len(candidates) - 1:
+                    time.sleep(2.0)
                 continue
-            if attempt == max_retries - 1:
-                raise
-            time.sleep(0.5)
-    raise RuntimeError("Failed structured LLM call")
+            time.sleep(0.3)
+    raise RuntimeError(f"Failed structured LLM call across model pool: {last_exc}")
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -420,7 +478,8 @@ def specialist_worker_node(state: dict[str, Any]) -> dict[str, Any]:
     candidates = state.get("candidates", [])[:5]
     prior_objections = state.get("objections", [])
     current_round = state.get("round", 0)
-    llm = get_llm()
+    slot_idx = SPECIALIST_SYSTEMS.index(system_name) if system_name in SPECIALIST_SYSTEMS else 0
+    llm = get_llm_for_slot(slot_idx)
 
     if llm is None:
         return {"opinions": [_deterministic_specialist_opinion(system_name, phenotypes, candidates, store)]}
@@ -432,9 +491,9 @@ def specialist_worker_node(state: dict[str, Any]) -> dict[str, Any]:
         for p in phenotypes
     ]
     candidates_lines = [
-        f"{i}. {c['name']} ({c['id']}) — posterior: {c.get('bayesian_posterior', 0)*100:.1f}%, "
-        f"MICA: {c.get('mica_score', 0):.2f}, genes: [{', '.join(c.get('genes', [])) or 'none'}], "
-        f"matched HPO: [{', '.join(c.get('matched_hpo', []))}]"
+        f"{i}. {c['name']} ({c['id']}) — post:{c.get('bayesian_posterior', 0)*100:.0f}%, "
+        f"genes:[{','.join(c.get('genes', [])[:3]) or '-'}], "
+        f"matched:[{','.join(c.get('matched_hpo', [])[:4])}]"
         for i, c in enumerate(candidates, 1)
     ]
 

@@ -23,7 +23,15 @@ NEO4J_USER = os.getenv("NEO4J_USER") or os.getenv("NEO4J_USERNAME", "neo4j")
 NEO4J_PASSWORD = os.getenv("NEO4J_PASSWORD", "")
 
 # ── LLM provider ─────────────────────────────────────────────────
-LLM_MODEL = os.getenv("LLM_MODEL", "groq:llama-3.3-70b-versatile")
+LLM_MODEL = os.getenv("LLM_MODEL", "groq:openai/gpt-oss-120b")
+LLM_FALLBACK_MODELS: list[str] = [
+    m.strip()
+    for m in os.getenv(
+        "LLM_FALLBACK_MODELS",
+        "groq:qwen/qwen3.8-27b,groq:openai/gpt-oss-20b,openai:nvidia/nemotron-3.5-lightning:free",
+    ).split(",")
+    if m.strip()
+]
 
 # ── NCBI E-Utilities ─────────────────────────────────────────────
 NCBI_EMAIL = os.getenv("NCBI_EMAIL", "odyssey-dx@example.org")
