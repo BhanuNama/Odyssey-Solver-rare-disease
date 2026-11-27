@@ -83,6 +83,7 @@ def get_driver() -> Driver | None:
 def _has_llm_credentials() -> bool:
     return bool(
         os.getenv("GROQ_API_KEY")
+        or os.getenv("NVIDIA_API_KEY")
         or os.getenv("OPENAI_API_KEY")
         or os.getenv("ANTHROPIC_API_KEY")
     )
@@ -90,6 +91,20 @@ def _has_llm_credentials() -> bool:
 
 def _init_model_instance(model_str: str) -> Any | None:
     try:
+        if model_str.startswith("nim:"):
+            nv_key = os.getenv("NVIDIA_API_KEY")
+            if not nv_key:
+                return None
+            return init_chat_model(
+                f"openai:{model_str[4:]}",
+                temperature=0,
+                max_tokens=1400,
+                max_retries=0,
+                timeout=15,
+                base_url="https://integrate.api.nvidia.com/v1",
+                api_key=nv_key,
+            )
+
         # Groq enforces 1,000 OTPM / 8,000 TPM on free tier; OpenRouter needs higher max_tokens.
         max_tok = 700 if model_str.startswith("groq:") else 1200
         kwargs: dict[str, Any] = {

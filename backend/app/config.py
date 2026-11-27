@@ -28,7 +28,7 @@ LLM_FALLBACK_MODELS: list[str] = [
     m.strip()
     for m in os.getenv(
         "LLM_FALLBACK_MODELS",
-        "groq:qwen/qwen3.8-27b,groq:openai/gpt-oss-20b,openai:nvidia/nemotron-3.5-lightning:free",
+        "nim:nvidia/nemotron-3.5-super-vl-120b-a12b,groq:qwen/qwen3.8-27b,nim:nvidia/nemotron-3.5-bolt-e4b,groq:openai/gpt-oss-20b,nim:minimaxai/minimax-m3.1-flash",
     ).split(",")
     if m.strip()
 ]
