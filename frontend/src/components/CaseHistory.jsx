@@ -1,4 +1,4 @@
-import { Clock, Trash2, ChevronRight, FolderOpen, FileText } from 'lucide-react';
+import { Trash2, ChevronRight, FolderOpen, FileText } from 'lucide-react';
 
 export default function CaseHistory({ cases, onSelect, activeId, onClear }) {
   if (cases.length === 0) {

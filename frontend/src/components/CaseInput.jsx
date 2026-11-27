@@ -6,9 +6,15 @@ import {
   Upload,
   Clock,
   Zap,
+  Activity,
+  Eye,
+  Heart,
+  Brain,
 } from 'lucide-react';
 import { FALLBACK_VIGNETTES, ONSET_OPTIONS } from '../utils/constants';
 import { fetchVignettes, parsePhenopacketFile } from '../utils/api';
+
+const VIGNETTE_ICONS = [Activity, Eye, Heart, Brain];
 
 export default function CaseInput({
   onSubmit,
@@ -21,6 +27,7 @@ export default function CaseInput({
 }) {
   const [internalNotes, setInternalNotes] = useState('');
   const [vignettes, setVignettes] = useState(FALLBACK_VIGNETTES);
+  const [selectedVignetteId, setSelectedVignetteId] = useState(null);
   const [importStatus, setImportStatus] = useState('');
   const fileInputRef = useRef(null);
 
@@ -46,6 +53,7 @@ export default function CaseInput({
 
   const handleVignetteClick = (v) => {
     if (isRunning) return;
+    setSelectedVignetteId(v.id);
     setNotes(v.notes);
     if (onOnsetFilterChange) onOnsetFilterChange(v.onset_bucket || '');
     setImportStatus(`Loaded vignette: ${v.title}`);
@@ -59,6 +67,7 @@ export default function CaseInput({
       const text = await file.text();
       const json = JSON.parse(text);
       const parsed = await parsePhenopacketFile(json);
+      setSelectedVignetteId(null);
       setNotes(parsed.summary_text || `Phenopacket ${parsed.id}`);
       if (onOnsetFilterChange && parsed.onset_bucket) {
         onOnsetFilterChange(parsed.onset_bucket);
@@ -82,7 +91,7 @@ export default function CaseInput({
   };
 
   return (
-    <div className="glass-card elevated">
+    <div className="glass-card elevated animate-fade-in">
       <div className="flex items-center justify-between mb-md" style={{ flexWrap: 'wrap', gap: 10 }}>
         <div>
           <div className="flex items-center gap-xs">
@@ -92,13 +101,21 @@ export default function CaseInput({
             </h3>
           </div>
           <p className="text-sm text-secondary" style={{ marginTop: 2 }}>
-            Paste clinical notes, import a GA4GH <code>.phenopacket.json</code>, or launch a 1-click vignette below
+            Enter clinical findings, import a GA4GH <code>.phenopacket.json</code>, or launch a 1-click vignette
           </p>
         </div>
 
         <div className="flex items-center gap-sm" style={{ flexWrap: 'wrap' }}>
-          {/* Age of Onset Filter */}
-          <div className="flex items-center gap-xs" style={{ background: '#f8fafc', padding: '4px 8px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
+          <div
+            className="flex items-center gap-xs"
+            style={{
+              background: '#ffffff',
+              padding: '5px 10px',
+              borderRadius: 'var(--radius-full)',
+              border: '1px solid var(--border-subtle)',
+              boxShadow: 'var(--shadow-xs)',
+            }}
+          >
             <Clock size={13} className="text-primary" />
             <select
               aria-label="Age of Onset Filter"
@@ -123,7 +140,6 @@ export default function CaseInput({
             </select>
           </div>
 
-          {/* GA4GH Phenopacket Import */}
           <input
             ref={fileInputRef}
             type="file"
@@ -144,41 +160,40 @@ export default function CaseInput({
       </div>
 
       {/* Zero-Login 1-Click Clinical Vignettes */}
-      <div style={{ marginBottom: 12 }}>
-        <div className="text-xs font-semibold text-muted uppercase tracking-wider flex items-center gap-xs" style={{ marginBottom: 6 }}>
+      <div style={{ marginBottom: 14 }}>
+        <div className="text-xs font-semibold text-muted uppercase tracking-wider flex items-center gap-xs" style={{ marginBottom: 8 }}>
           <Zap size={11} className="text-primary" />
           <span>1-Click Anonymized Clinical Vignettes</span>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 8 }}>
-          {vignettes.map((v) => (
-            <button
-              key={v.id}
-              type="button"
-              onClick={() => handleVignetteClick(v)}
-              disabled={isRunning}
-              style={{
-                textAlign: 'left',
-                padding: '8px 10px',
-                borderRadius: 'var(--radius-md)',
-                border: '1px solid var(--border-subtle)',
-                background: 'rgba(248, 250, 255, 0.9)',
-                cursor: isRunning ? 'not-allowed' : 'pointer',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.25 }}>
-                {v.title}
-              </div>
-              <div style={{ fontSize: '0.68rem', color: 'var(--accent-primary)', fontWeight: 600, marginTop: 2 }}>
-                {v.subtitle}
-              </div>
-            </button>
-          ))}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+          {vignettes.map((v, idx) => {
+            const VIcon = VIGNETTE_ICONS[idx % VIGNETTE_ICONS.length];
+            const isSelected = selectedVignetteId === v.id;
+            return (
+              <button
+                key={v.id}
+                type="button"
+                onClick={() => handleVignetteClick(v)}
+                disabled={isRunning}
+                className={`vignette-card${isSelected ? ' selected' : ''}`}
+              >
+                <div className="flex items-center justify-between" style={{ width: '100%' }}>
+                  <span style={{ fontSize: '0.68rem', color: 'var(--accent-primary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    {v.subtitle}
+                  </span>
+                  <VIcon size={13} className="text-primary" />
+                </div>
+                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.3 }}>
+                  {v.title}
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {importStatus && (
-        <div className="text-xs" style={{ marginBottom: 8, color: 'var(--accent-teal)', fontWeight: 600 }}>
+        <div className="text-xs animate-fade-in" style={{ marginBottom: 8, color: 'var(--accent-teal)', fontWeight: 600 }}>
           {importStatus}
         </div>
       )}
@@ -186,14 +201,17 @@ export default function CaseInput({
       <textarea
         className="textarea"
         value={notes}
-        onChange={(e) => setNotes(e.target.value)}
+        onChange={(e) => {
+          setSelectedVignetteId(null);
+          setNotes(e.target.value);
+        }}
         onKeyDown={handleKeyDown}
         placeholder="Enter patient clinical notes here, or select a 1-click vignette above..."
         disabled={isRunning}
         rows={5}
       />
 
-      <div className="flex items-center justify-between" style={{ marginTop: 'var(--space-md)' }}>
+      <div className="flex items-center justify-between" style={{ marginTop: 'var(--space-md)', flexWrap: 'wrap', gap: 10 }}>
         <div className="flex items-center gap-md">
           <span className="text-xs text-muted">{notes.length} characters</span>
           <span className="text-xs text-muted flex items-center gap-xs">

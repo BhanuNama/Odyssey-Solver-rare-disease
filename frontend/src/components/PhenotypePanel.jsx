@@ -9,9 +9,7 @@ import {
   Heart,
   Activity,
   Eye,
-  Layers,
-  Tag,
-  Quote
+  Layers
 } from 'lucide-react';
 
 const SYSTEM_ICON_COMPONENTS = {

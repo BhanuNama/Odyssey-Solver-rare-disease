@@ -151,10 +151,6 @@ export default function SpecialistDebate({ opinions = [], reviewInfo = null, ran
     );
   }
 
-  const filteredAssessments = selectedSystem === 'all'
-    ? allAssessments
-    : allAssessments.filter(a => a.system === selectedSystem);
-
   return (
     <div className="section-card animate-fade-in">
       {/* Header */}
@@ -343,7 +339,6 @@ export default function SpecialistDebate({ opinions = [], reviewInfo = null, ran
           <div className="flex flex-col gap-lg">
             {systemGroups.map(group => {
               if (selectedSystem !== 'all' && group.system !== selectedSystem) return null;
-              const SystemIcon = SYSTEM_ICON_COMPONENTS[group.system] || Layers;
 
               return (
                 <div key={group.system} className="debate-group">

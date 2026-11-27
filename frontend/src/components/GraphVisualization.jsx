@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import { useState, useMemo, useRef, useCallback } from 'react';
 import {
   Network,
   Dna,
@@ -10,11 +10,6 @@ import {
   RotateCcw,
   Maximize2,
   Minimize2,
-  CheckCircle2,
-  XCircle,
-  Check,
-  Eye,
-  Activity,
   Filter,
   Move
 } from 'lucide-react';
