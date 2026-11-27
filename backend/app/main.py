@@ -75,10 +75,14 @@ async def lifespan(app: FastAPI):
         try:
             logger.info(f"Connecting to Neo4j at {NEO4J_URI}")
             _neo4j_driver = GraphDatabase.driver(NEO4J_URI, auth=(NEO4J_USER, NEO4J_PASSWORD))
+            _neo4j_driver.verify_connectivity()
             set_driver(_neo4j_driver)
         except Exception as exc:
-            logger.warning(f"Neo4j init warning (falling back to local KnowledgeStore): {exc}")
+            logger.warning(f"Neo4j unreachable (using local KnowledgeStore): {exc}")
+            if _neo4j_driver:
+                _neo4j_driver.close()
             _neo4j_driver = None
+            set_driver(None)
     else:
         logger.info("NEO4J_PASSWORD not set — running with local OntologyKnowledgeStore")
 

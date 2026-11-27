@@ -19,7 +19,7 @@ export default function HealthStatus() {
   }, []);
 
   const getStatus = (val) => {
-    if (val === 'ok') return 'ok';
+    if (val === 'ok' || val === 'local-cache' || val === 'deterministic-fallback') return 'ok';
     if (val === 'unknown' || val === 'not configured') return 'unknown';
     return 'error';
   };

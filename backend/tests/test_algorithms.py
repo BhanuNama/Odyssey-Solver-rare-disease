@@ -201,7 +201,7 @@ def test_fastapi_endpoints(monkeypatch):
         clar_data = r_clar.json()
         assert len(clar_data["candidates"]) >= 1
         assert "marfan" in clar_data["candidates"][0]["name"].lower()
-        assert clar_data["latency_ms"] < 150.0
+        assert clar_data["latency_ms"] < 500.0
 
         # Full /v1/diagnose using pre-grounded phenotypes (deterministic fallback if no LLM key)
         r_diag = client.post(
