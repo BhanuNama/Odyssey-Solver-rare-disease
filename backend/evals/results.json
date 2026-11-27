@@ -1,0 +1,37 @@
+{
+  "dataset": "evals\\dataset_100",
+  "total_cases": 100,
+  "matching_criterion": "Exact Disease ID OR Causative Gene Match",
+  "variants": [
+    {
+      "engine": "Direct Exact-Term Baseline (No IS_A* / No Priors)",
+      "cases": 100,
+      "top1_recall": 43.0,
+      "top3_recall": 53.0,
+      "top5_recall": 57.0,
+      "mrr": 0.488,
+      "avg_latency_ms": 7.7,
+      "verified_citations_pct": null
+    },
+    {
+      "engine": "V1 Flat HPO Overlap (IS_A* IC Sum)",
+      "cases": 100,
+      "top1_recall": 16.0,
+      "top3_recall": 24.0,
+      "top5_recall": 31.0,
+      "mrr": 0.213,
+      "avg_latency_ms": 176.54,
+      "verified_citations_pct": null
+    },
+    {
+      "engine": "Odyssey-Dx V2 (MICA + Bayesian LR + Onset + Verifier)",
+      "cases": 100,
+      "top1_recall": 57.0,
+      "top3_recall": 71.0,
+      "top5_recall": 74.0,
+      "mrr": 0.642,
+      "avg_latency_ms": 113.01,
+      "verified_citations_pct": 100.0
+    }
+  ]
+}
