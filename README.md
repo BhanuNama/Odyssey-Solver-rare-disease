@@ -433,9 +433,17 @@ npm run build   # Production build into frontend/dist/
 
 ## Cloud & Docker Deployment
 
-- **Backend on Render (`render.yaml`)**: Points to `rootDir: backend`, installs `requirements.txt`, starts `uvicorn app.main:app --host 0.0.0.0 --port $PORT`, and probes `/v1/health`.
-- **Docker Container (`backend/Dockerfile`)**: Uses `python:3.13-slim`, bundles `app/`, `evals/`, `scripts/`, and `data/`, and exposes port `8000`.
-- **Frontend on Vercel (`frontend/vercel.json`)**: Serves SPA static assets from `frontend/dist` with SPA fallback rewrites; configure `VITE_API_URL` to your deployed FastAPI URL.
+### 1. Backend on Render ([`render.yaml`](render.yaml))
+1. Create a **New Web Service** (or **Blueprint** via `render.yaml`) connected to this repository (`main` branch).
+2. Set **Root Directory** = `backend`, **Build Command** = `pip install -r requirements.txt && python scripts/fetch_datasets.py --build-cache`, **Start Command** = `uvicorn app.main:app --host 0.0.0.0 --port $PORT`, and **Health Check Path** = `/v1/health`.
+3. Add environment variables from `backend/.env`: `PYTHON_VERSION=3.13`, `LLM_MODEL`, `GROQ_API_KEY`, `NVIDIA_API_KEY`, `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`, and `NCBI_EMAIL`.
+
+### 2. Frontend on Vercel ([`frontend/vercel.json`](frontend/vercel.json))
+1. Import this repository in Vercel with **Framework Preset** = `Vite`, **Root Directory** = `frontend`, **Build Command** = `npm run build`, **Output Directory** = `dist`.
+2. Add environment variable **`VITE_API_BASE`** = `https://<your-render-service>.onrender.com` (without trailing slash) and deploy.
+
+### 3. Docker Container ([`backend/Dockerfile`](backend/Dockerfile))
+- Uses `python:3.13-slim`, fetches/caches all 6 ontology files into `data/.ontology_cache_v2.pkl` via `python scripts/fetch_datasets.py --build-cache`, and exposes port `8000`.
 
 ---
 

@@ -42,4 +42,4 @@ npm run lint    # Run Oxlint checks (0 errors, 0 warnings)
 npm run build   # Bundle production build into dist/
 ```
 
-Set `VITE_API_URL` in `.env` when targeting a deployed FastAPI backend (defaults to `http://localhost:8000` in [constants.js](src/utils/constants.js)).
+Set `VITE_API_BASE` in `.env` (or Vercel Environment Variables) when targeting a deployed FastAPI backend (defaults to `http://localhost:8000` in [constants.js](src/utils/constants.js)).

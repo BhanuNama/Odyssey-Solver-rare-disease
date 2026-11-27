@@ -157,8 +157,8 @@ Measured across `backend/evals/dataset_100/` (`100` published cases, matching Ex
 
 ## 9. Deployment & Operations
 
-- **Backend (`render.yaml` / `backend/Dockerfile`)**: Runs `uvicorn app.main:app --host 0.0.0.0 --port $PORT` on Python 3.13, health-checked via `GET /v1/health`.
-- **Frontend (`frontend/vercel.json`)**: Builds static Vite bundle (`npm run build` -> `dist/`), pointed to the backend via `VITE_API_URL`.
+- **Backend (`render.yaml` / `backend/Dockerfile`)**: Installs dependencies, runs `python scripts/fetch_datasets.py --build-cache` to download HPO + Orphanet files and pre-build `.ontology_cache_v2.pkl`, starts `uvicorn app.main:app --host 0.0.0.0 --port $PORT`, and health-checks `/v1/health`.
+- **Frontend (`frontend/vercel.json`)**: Builds static Vite bundle (`npm run build` -> `dist/`), pointed to the deployed FastAPI URL via `VITE_API_BASE` (`Root Directory: frontend`).
 - **Neo4j Cloud / Local**: Configure `NEO4J_URI`, `NEO4J_USER`/`NEO4J_USERNAME`, and `NEO4J_PASSWORD` in `backend/.env` and run `python -m app.graph.ingest_ontology`.
 
 ---

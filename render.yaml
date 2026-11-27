@@ -3,12 +3,12 @@ services:
     name: odyssey-dx-api
     runtime: python
     rootDir: backend
-    buildCommand: pip install -r requirements.txt && python scripts/fetch_datasets.py || true
+    buildCommand: pip install -r requirements.txt && python scripts/fetch_datasets.py --build-cache
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /v1/health
     envVars:
       - key: PYTHON_VERSION
-        value: 3.13.15
+        value: "3.13"
       - key: LLM_MODEL
         value: groq:openai/gpt-oss-120b
       - key: GROQ_API_KEY
