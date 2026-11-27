@@ -22,14 +22,14 @@ from pathlib import Path
 from neo4j import GraphDatabase
 
 from app.config import DATA_DIR, NEO4J_PASSWORD, NEO4J_URI, NEO4J_USER
-from app.graph.knowledge_store import OntologyKnowledgeStore
+from app.graph.knowledge_store import OntologyKnowledgeStore, parse_hp_obo
 from loader.setup_indexes import create_indexes
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 logger = logging.getLogger(__name__)
 
 
-def ingest_store_to_neo4j(store: OntologyKnowledgeStore, driver, batch_size: int = 1000) -> None:
+def ingest_store_to_neo4j(store: OntologyKnowledgeStore, driver, batch_size: int = 4000) -> None:
     """Write the complete OntologyKnowledgeStore into Neo4j."""
     create_indexes(driver)
 
@@ -56,6 +56,28 @@ def ingest_store_to_neo4j(store: OntologyKnowledgeStore, driver, batch_size: int
                 """,
                 batch=pheno_rows[i:i + batch_size],
             )
+
+    # 1b. IS_A ontology hierarchy edges
+    obo_path = DATA_DIR / "hp.obo"
+    if obo_path.exists():
+        _, _, parents_map, _ = parse_hp_obo(obo_path)
+        is_a_rows = [
+            {"child": child, "parent": parent}
+            for child, plist in parents_map.items()
+            for parent in plist
+        ]
+        logger.info(f"Ingesting {len(is_a_rows):,} IS_A hierarchy edges...")
+        for i in range(0, len(is_a_rows), batch_size * 2):
+            with driver.session() as session:
+                session.run(
+                    """
+                    UNWIND $batch AS row
+                    MATCH (c:Phenotype {id: row.child})
+                    MATCH (p:Phenotype {id: row.parent})
+                    MERGE (c)-[:IS_A]->(p)
+                    """,
+                    batch=is_a_rows[i:i + batch_size * 2],
+                )
 
     # 2. Disease nodes (with onset_buckets)
     disease_rows = [
