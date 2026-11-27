@@ -8,75 +8,81 @@ export default function PhenotypePanel({ phenotypes = [] }) {
 
   return (
     <div className="paper-sheet anim-sheet">
-      <div className="paper-sheet-header">
+      <div className="paper-sheet-header" style={{ padding: '12px 16px', flexWrap: 'wrap', gap: 8 }}>
         <div className="flex items-center gap-sm">
-          <ClipboardList size={16} className="text-primary" />
-          <span style={{ fontWeight: 800, fontSize: '0.96rem' }}>
-            Grounded <span className="serif-italic" style={{ color: 'var(--cobalt)', fontSize: '1.08rem' }}>HPO Phenotypes</span>
+          <ClipboardList size={15} className="text-primary" />
+          <span style={{ fontWeight: 800, fontSize: '0.88rem' }}>
+            Patient <span className="serif-italic" style={{ color: 'var(--cobalt)', fontSize: '1.0rem' }}>Evidence</span>
           </span>
         </div>
 
-        <div className="flex items-center gap-xs">
-          <span className="tag-pill tag-emerald">
-            <CheckCircle2 size={11} />
-            <span>{present.length} Present</span>
+        <div className="flex items-center gap-xs" style={{ flexWrap: 'wrap' }}>
+          <span className="tag-pill tag-emerald" style={{ fontSize: '0.62rem' }}>
+            <CheckCircle2 size={10} />
+            <span>{present.length}</span>
           </span>
           {absent.length > 0 && (
-            <span className="tag-pill tag-crimson">
-              <XCircle size={11} />
-              <span>{absent.length} Excluded</span>
+            <span className="tag-pill tag-crimson" style={{ fontSize: '0.62rem' }}>
+              <XCircle size={10} />
+              <span>{absent.length} Excl.</span>
             </span>
           )}
         </div>
       </div>
 
-      <div className="paper-sheet-body" style={{ padding: '14px 18px' }}>
-        <div className="flex flex-wrap gap-sm">
+      <div className="paper-sheet-body" style={{ padding: '10px 14px', maxHeight: 420, overflowY: 'auto' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {phenotypes.map((p, idx) => {
             const isNeg = p.negated;
             return (
               <div
                 key={`${p.hpo_id}-${idx}`}
                 style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  justifyContent: 'space-between',
                   gap: 8,
-                  padding: '6px 11px',
-                  borderRadius: 'var(--r-pill)',
-                  background: isNeg ? 'var(--paper-tint-crimson)' : 'var(--paper-elevated)',
+                  padding: '7px 10px',
+                  borderRadius: 10,
+                  background: isNeg ? 'var(--paper-tint-crimson)' : '#ffffff',
                   border: isNeg ? '1px solid rgba(196, 52, 52, 0.22)' : '1px solid var(--line-hairline)',
-                  boxShadow: '0 1px 2px rgba(18, 21, 28, 0.03)',
                 }}
                 title={p.text}
               >
-                <span
-                  style={{
-                    width: 7,
-                    height: 7,
-                    borderRadius: '50%',
-                    background: isNeg ? 'var(--crimson)' : 'var(--emerald)',
-                    flexShrink: 0,
-                  }}
-                />
-                <span
-                  style={{
-                    fontSize: '0.8rem',
-                    fontWeight: 600,
-                    color: isNeg ? 'var(--ink-secondary)' : 'var(--ink-primary)',
-                    textDecoration: isNeg ? 'line-through' : 'none',
-                  }}
-                >
-                  {p.hpo_label || p.text}
-                </span>
-                <span className="mono text-xs" style={{ fontSize: '0.67rem', color: isNeg ? 'var(--crimson)' : 'var(--emerald)', fontWeight: 700 }}>
+                <div className="flex items-start gap-xs" style={{ minWidth: 0 }}>
+                  <span
+                    style={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: '50%',
+                      background: isNeg ? 'var(--crimson)' : 'var(--emerald)',
+                      flexShrink: 0,
+                      marginTop: 6,
+                    }}
+                  />
+                  <div style={{ minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontSize: '0.77rem',
+                        fontWeight: 600,
+                        lineHeight: 1.35,
+                        color: isNeg ? 'var(--ink-secondary)' : 'var(--ink-primary)',
+                        textDecoration: isNeg ? 'line-through' : 'none',
+                      }}
+                    >
+                      {p.hpo_label || p.text}
+                    </div>
+                    {p.onset && (
+                      <span className="inline-flex items-center gap-xs text-xs text-muted" style={{ fontSize: '0.64rem', marginTop: 2 }}>
+                        <Clock size={9} />
+                        <span>{p.onset}</span>
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <span className="mono text-xs" style={{ fontSize: '0.63rem', color: isNeg ? 'var(--crimson)' : 'var(--emerald)', fontWeight: 700, flexShrink: 0, marginTop: 2 }}>
                   {isNeg ? 'ABSENT' : p.hpo_id}
                 </span>
-                {p.onset && (
-                  <span className="tag-pill tag-paper" style={{ fontSize: '0.64rem', padding: '1px 6px' }}>
-                    <Clock size={9} />
-                    <span>{p.onset}</span>
-                  </span>
-                )}
               </div>
             );
           })}

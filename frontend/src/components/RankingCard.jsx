@@ -27,8 +27,8 @@ const SYSTEM_ICONS = {
   other: Layers,
 };
 
-export default function RankingCard({ disease, rank }) {
-  const [expanded, setExpanded] = useState(rank === 1);
+export default function RankingCard({ disease, rank, defaultExpanded = false }) {
+  const [expanded, setExpanded] = useState(defaultExpanded);
   const posteriorPct = Math.round((disease.bayesian_posterior || 0) * 100);
   const barWidth = Math.max(posteriorPct, Math.min(100, Math.round((disease.final_score || 0) * 100)));
 

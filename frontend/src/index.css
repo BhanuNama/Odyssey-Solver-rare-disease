@@ -883,28 +883,107 @@ body {
   animation: beamSlide 1.3s linear infinite;
 }
 
-/* Studio Main 2-Column Dossier Grid */
-.dossier-workspace {
+/* ── 3-Zone Balanced Clinical Cockpit ───────────────────────────── */
+.cockpit-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cockpit-ribbon {
+  background: var(--paper-sheet);
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--r-lg);
+  padding: 10px 16px;
+  box-shadow: var(--shadow-sheet);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.cockpit-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.42fr) minmax(0, 0.98fr);
-  gap: 20px;
+  grid-template-columns: 280px minmax(0, 1fr) 355px;
+  gap: 18px;
   align-items: start;
 }
 
-@media (max-width: 1080px) {
-  .dossier-workspace { grid-template-columns: 1fr; }
+@media (max-width: 1240px) {
+  .cockpit-grid {
+    grid-template-columns: 260px minmax(0, 1fr);
+  }
+  .cockpit-right-rail {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
 }
 
-.sticky-clarifier-col {
+@media (max-width: 820px) {
+  .cockpit-grid {
+    grid-template-columns: 1fr;
+  }
+  .cockpit-right-rail {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cockpit-left-rail,
+.cockpit-right-rail {
   position: sticky;
   top: 78px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
 }
 
-@media (max-width: 1080px) {
-  .sticky-clarifier-col { position: static; }
+@media (max-width: 1240px) {
+  .cockpit-left-rail,
+  .cockpit-right-rail {
+    position: static;
+  }
+}
+
+/* #1 Hypothesis Hero Spotlight Card */
+.spotlight-hero {
+  position: relative;
+  border-radius: var(--r-xl);
+  padding: 22px 24px;
+  background: linear-gradient(135deg, #101627 0%, #192544 58%, #0e3839 100%);
+  color: #ffffff;
+  box-shadow: 0 18px 40px -14px rgba(18, 26, 48, 0.45);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  animation: sheetEnter 460ms var(--ease-buttery) both;
+}
+
+.spotlight-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 88% 18%, rgba(52, 211, 153, 0.16), transparent 46%),
+              radial-gradient(circle at 12% 90%, rgba(96, 165, 250, 0.16), transparent 45%);
+  pointer-events: none;
+}
+
+.posterior-ring-svg {
+  transform: rotate(-90deg);
+}
+
+.posterior-ring-progress {
+  transition: stroke-dashoffset 750ms var(--ease-buttery);
+}
+
+/* Focused Centered Intake Stage (When Idle) */
+.intake-stage {
+  max-width: 980px;
+  margin: 12px auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
 
 /* Disease Candidate Paper Dossier Card */

@@ -16,38 +16,45 @@ export default function OnsetTimeline({ phenotypes = [], patientOnsetBucket = ''
 
   return (
     <div className="paper-sheet anim-sheet">
-      <div className="paper-sheet-header" style={{ padding: '12px 18px' }}>
+      <div className="paper-sheet-header" style={{ padding: '12px 16px', flexWrap: 'wrap', gap: 8 }}>
         <div className="flex items-center gap-sm">
-          <Clock size={16} className="text-primary" />
-          <span style={{ fontWeight: 800, fontSize: '0.94rem' }}>
-            Age-of-Onset <span className="serif-italic" style={{ color: 'var(--cobalt)', fontSize: '1.05rem' }}>Timeline</span>
+          <Clock size={15} className="text-primary" />
+          <span style={{ fontWeight: 800, fontSize: '0.88rem' }}>
+            Onset <span className="serif-italic" style={{ color: 'var(--cobalt)', fontSize: '1.0rem' }}>Alignment</span>
           </span>
         </div>
 
-        <div className="flex items-center gap-xs">
-          <span className="tag-pill tag-violet" style={{ textTransform: 'capitalize' }}>
-            {patientOnsetBucket ? `Patient: ${patientOnsetBucket}` : 'All Onset Windows'}
-          </span>
+        <div className="flex items-center gap-xs" style={{ flexWrap: 'wrap' }}>
+          {patientOnsetBucket && (
+            <span className="tag-pill tag-violet" style={{ textTransform: 'capitalize', fontSize: '0.62rem' }}>
+              {patientOnsetBucket}
+            </span>
+          )}
           {top && (
-            <span className={`tag-pill ${top.onset_compatible !== false ? 'tag-emerald' : 'tag-amber'}`}>
-              {top.onset_compatible !== false ? <CheckCircle2 size={11} /> : <AlertTriangle size={11} />}
-              <span>#1 {top.onset_compatible !== false ? 'Compatible' : 'Onset Mismatch'}</span>
+            <span className={`tag-pill ${top.onset_compatible !== false ? 'tag-emerald' : 'tag-amber'}`} style={{ fontSize: '0.62rem' }}>
+              {top.onset_compatible !== false ? <CheckCircle2 size={10} /> : <AlertTriangle size={10} />}
+              <span>{top.onset_compatible !== false ? 'Match' : 'Mismatch'}</span>
             </span>
           )}
         </div>
       </div>
 
-      <div className="paper-sheet-body" style={{ padding: '12px 18px' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 8 }}>
+      <div className="paper-sheet-body" style={{ padding: '10px 14px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {STAGES.map((st) => {
             const isPatient = patientOnsetBucket === st.key;
             const isDisease = topOnsets.includes(st.key);
+            const active = isPatient || isDisease;
             return (
               <div
                 key={st.key}
                 style={{
-                  padding: '9px 10px',
-                  borderRadius: 10,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  padding: '7px 10px',
+                  borderRadius: 9,
                   border: isPatient
                     ? '1.5px solid var(--cobalt)'
                     : isDisease
@@ -60,12 +67,23 @@ export default function OnsetTimeline({ phenotypes = [], patientOnsetBucket = ''
                       : '#ffffff',
                 }}
               >
-                <div style={{ fontSize: '0.74rem', fontWeight: 700, color: isPatient ? 'var(--cobalt)' : 'var(--ink-primary)' }}>
-                  {st.label}
+                <div className="flex items-center gap-xs">
+                  <span
+                    style={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: '50%',
+                      background: isPatient ? 'var(--cobalt)' : isDisease ? 'var(--emerald)' : 'var(--line-strong)',
+                      flexShrink: 0,
+                    }}
+                  />
+                  <span style={{ fontSize: '0.75rem', fontWeight: active ? 700 : 500, color: isPatient ? 'var(--cobalt)' : active ? 'var(--ink-primary)' : 'var(--ink-muted)' }}>
+                    {st.label}
+                  </span>
                 </div>
-                <div className="text-xs text-muted" style={{ fontSize: '0.66rem', marginTop: 2 }}>
-                  {isDisease ? 'Orphanet Prior' : isPatient ? 'Selected' : '—'}
-                </div>
+                <span className="mono text-xs" style={{ fontSize: '0.62rem', color: isPatient ? 'var(--cobalt)' : isDisease ? 'var(--emerald)' : 'var(--ink-faint)', fontWeight: 700 }}>
+                  {isPatient && isDisease ? 'BOTH' : isPatient ? 'PATIENT' : isDisease ? 'PRIOR' : '—'}
+                </span>
               </div>
             );
           })}

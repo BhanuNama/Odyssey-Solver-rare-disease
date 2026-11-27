@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Compass,
   FlaskConical,
@@ -10,27 +11,55 @@ import {
 } from 'lucide-react';
 
 export default function NextStepsPanel({ nextSteps }) {
+  const [tierTab, setTierTab] = useState('tier1');
   if (!nextSteps) return null;
   const roadmap = nextSteps.testing_roadmap;
 
+  const tiers = roadmap
+    ? [
+        { key: 'tier1', short: 'T1 Labs', icon: FlaskConical, title: 'Tier 1 · Rapid Screening Labs', tag: 'Low Cost · Immediate', tagClass: 'tag-emerald', items: roadmap.tier1_screening },
+        { key: 'tier2', short: 'T2 Panel', icon: Dna, title: 'Tier 2 · Targeted Gene Panel', tag: 'Molecular Confirm', tagClass: 'tag-cobalt', items: roadmap.tier2_gene_panel },
+        { key: 'tier3', short: 'T3 WES/WGS', icon: Layers, title: 'Tier 3 · Trio WES / WGS', tag: 'Escalation Path', tagClass: 'tag-violet', items: roadmap.tier3_exome },
+      ].filter((t) => t.items?.length)
+    : [];
+
+  const activeTier = tiers.find((t) => t.key === tierTab) || tiers[0];
+
   return (
     <div className="paper-sheet anim-sheet">
-      <div className="paper-sheet-header">
+      <div className="paper-sheet-header" style={{ padding: '12px 16px' }}>
         <div className="flex items-center gap-sm">
-          <Compass size={17} className="text-primary" />
-          <span style={{ fontWeight: 800, fontSize: '0.96rem' }}>
-            Confirmatory <span className="serif-italic" style={{ color: 'var(--cobalt)', fontSize: '1.08rem' }}>Testing Roadmap</span>
+          <Compass size={16} className="text-primary" />
+          <span style={{ fontWeight: 800, fontSize: '0.9rem' }}>
+            Testing <span className="serif-italic" style={{ color: 'var(--cobalt)', fontSize: '1.02rem' }}>Roadmap</span>
           </span>
         </div>
-        <span className="tag-pill tag-paper">Cost-vs-Yield</span>
+        <span className="tag-pill tag-paper" style={{ fontSize: '0.62rem' }}>Cost-vs-Yield</span>
       </div>
 
-      <div className="paper-sheet-body flex flex-col gap-md">
-        {roadmap && (
+      <div className="paper-sheet-body flex flex-col gap-md" style={{ padding: '12px 16px' }}>
+        {tiers.length > 0 && activeTier && (
           <div className="flex flex-col gap-sm">
-            <TierBlock icon={FlaskConical} title="Tier 1 · Rapid Screening Labs" tag="Low Cost · Immediate" tagClass="tag-emerald" items={roadmap.tier1_screening} />
-            <TierBlock icon={Dna} title="Tier 2 · Targeted Gene Panel" tag="Molecular Confirmation" tagClass="tag-cobalt" items={roadmap.tier2_gene_panel} />
-            <TierBlock icon={Layers} title="Tier 3 · Trio WES / WGS" tag="Escalation Path" tagClass="tag-violet" items={roadmap.tier3_exome} />
+            <div className="segmented-bar" style={{ width: '100%', display: 'grid', gridTemplateColumns: `repeat(${tiers.length}, minmax(0, 1fr))` }}>
+              {tiers.map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => setTierTab(t.key)}
+                  className={`seg-btn ${activeTier.key === t.key ? 'active' : ''}`}
+                  style={{ fontSize: '0.72rem', padding: '5px 8px', textAlign: 'center' }}
+                >
+                  {t.short}
+                </button>
+              ))}
+            </div>
+            <TierBlock
+              icon={activeTier.icon}
+              title={activeTier.title}
+              tag={activeTier.tag}
+              tagClass={activeTier.tagClass}
+              items={activeTier.items}
+            />
           </div>
         )}
 
